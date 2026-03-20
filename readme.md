@@ -1,156 +1,25 @@
-# 🍜 API Testing Lab: Auntie Som’s Noodle Stall
+# **Auntie Som's Noodle Stall - API Audit Report**
 
-> **Objective:** Prove that Nephew Lek’s "it works on my machine" attitude is a recipe for disaster.
+## **Bugs Discovered**
 
----
+จากที่ลอง Audit ดู พบว่าระบบที่หลานเล็กเขียนมามีปัญหาเรื่อง Business Logic โดยเฉพาะการจัดการ HTTP Status Code ที่ตอบแค่ `200 OK` ทั้งที่คำสั่งซื้อผิดพลาด 
 
-## 📖 The Backstory
+บั๊กหลักๆ ที่เจอมีดังนี้ครับ:
 
-Auntie Som runs a **legendary noodle stall**. Her Tom Yum is world-class, her customers are loyal, and her business is booming.  
+1. **Order Out of Stock (สั่งของที่หมดสต็อกก็ยังสั่งได้):** เมื่อลองยิง API `POST /orders` เพื่อสั่งซื้อสินค้าที่สต็อกเหลือ 0 ระบบกลับปล่อยให้สั่งซื้อสำเร็จ (ตอบ `HTTP Status 200 OK` และมีสถานะออเดอร์เป็น created) แถมไม่มีการ Validate หรือ reject ออเดอร์นั้นทิ้งเลย
 
-Recently, her nephew **Lek** (who just finished a 2-week coding bootcamp) decided to "digitize" the business. He built a backend API to handle online orders. Auntie Som is thrilled, but the code… well, Lek says:  
+2. **Invalid Item ID (สั่งสินค้าไม่มีในระบบดันได้ Status 200):** เมื่อลองยิงสั่งซื้อด้วย itemId มั่วๆ ที่ไม่มีในเมนู ตัว API มีการพ่น Error Message ออกมาใน Response Body (`{"error": "Item not found"}`) แต่ตรงที่ HTTP Status Code ดันส่งกลับมาเป็น 200 OK ทั้งที่จริงๆ เคสนี้ควรตอบกลับเป็น `404 Not Found` หรือ `400 Bad Request` มากกว่า
 
-> *"It’s fine lah Auntie! I tested it once with my own phone. No need for professional testing!"*
+## **How My Tests Detect These Bugs**
 
-**You are the Last Line of Defense.**  
-Before Auntie Som launches this app to 1,000+ hungry customers, you must audit the system, find the logic flaws, and automate the validation using **Bruno**.
+เขียน Assertions และ Scripts ใน Bruno ดักเอาไว้เลย เพื่อตรวจสอบว่าพฤติกรรมของ API ตรงกับ Business Logic ที่ควรจะเป็นไหม พอ API ตอบกลับมาผิดปกติ Test ของก็จะแจ้ง Failed ทันที:
 
----
-
-## 🎯 Learning Objectives
-
-By the end of this lab, you should be able to:
-- 🖋️ Write **Bruno test scripts** for automated validation.
-- 📦 Extract values from API responses using **Post-response scripts**.
-- 🔐 Manage and use **Environment Variables**.
-- 🧠 Verify **Business Rules**, not just HTTP status codes.
-- 🚀 Catch regressions automatically before they hit production.
-
----
-
-## 🛠️ Setup Instructions
-
-### 1️⃣ Prepare the Project
-- **Fork this repository** to your own GitHub account.
-- **Clone it** locally to your machine.
-
-### 2️⃣ Start the API Server
-The backend is a lightweight Flask application.
-- **Requirements:** Python 3.10+ installed.
-- **Navigate** to the `auntie-som-noodle-api` folder.
-- **Install dependencies:**  
-  ```bash
-  pip install flask
-  ```
-- **Run the server:**  
-  ```bash
-  python app.py
-  ```
-- The server will run at: `http://localhost:5000`
-
-### 3️⃣ Setup Bruno
-- Download and install [Bruno](https://www.usebruno.com).
-- Create a **New Collection** named `Auntie Som Lab`.
-- Create an **Environment** (e.g., `local`) and set a variable `baseUrl` to `http://localhost:5000`.
-
----
-
-## 📑 API Reference
-
-### 🔐 Authentication
-`POST /auth/login` - Get an access token.
-- **Body (JSON):**
-  ```json
-  {
-    "username": "student",
-    "password": "hungry"
-  }
-  ```
-- **Response (200 OK):**
-  ```json
-  {
-    "accessToken": "uuid-token-string",
-    "expiresIn": 3600
-  }
-  ```
-
----
-
-### 🍜 Menu
-`GET /menu` - View available items and stock levels.
-- **Response (200 OK):**
-  ```json
-  [
-    { "id": 1, "name": "Tom Yum Noodles", "price": 50, "stock": 2 },
-    { "id": 2, "name": "Fried Rice", "price": 45, "stock": 1 }
-  ]
-  ```
-
----
-
-### 🛒 Orders
-`POST /orders` - Place a new order.
-- **Headers:** `Authorization: Bearer <token>`
-- **Body (JSON):**
-  ```json
-  {
-    "itemId": 1,
-    "quantity": 1
-  }
-  ```
-- **Response (200 OK):**
-  ```json
-  {
-    "orderId": "ORD-abc123",
-    "status": "created",
-    "totalPrice": 45
-  }
-  ```
-
-`GET /orders/<orderId>` - Retrieve order details.
-- **Response (200 OK):**
-  ```json
-  {
-    "orderId": "ORD-abc123",
-    "status": "created",
-    "totalPrice": 45
-  }
-  ```
-
----
-
-## 🕵️ Your Mission: The Silent Auditor
-
-Your task is to create a comprehensive Bruno collection that validates the entire workflow.  
-
-⚠️ **The Catch:** Nephew Lek left several **logic bugs** in the system. Some endpoints might return `200 OK` even when the business logic is completely broken.
-
-**Your collection must include:**
-1.  **Auth Flow**: Automatically store the `accessToken` from login and use it for subsequent requests.
-2.  **Order Validation**: Ensure orders can only be placed with valid auth, valid items, and available stock.
-3.  **Data Integrity**: Check that the `totalPrice` calculated by the API matches your expectations.
-4.  **Edge Cases**: What happens if you order more than what's in stock? What happens if you request a non-existent order?
-
-> [!TIP]
-> **Clicking "Send" is not testing.** Your tests must contain scripts (Assertions or Javascript) that **FAIL** when the system behaves incorrectly.
-
----
-
-## 🧠 Rules of the Lab
-- ❌ **Do NOT** modify the `app.py` backend code.
-- ❌ **Do NOT** rely on manual checking.
-- ✅ **Use environment variables** for the Base URL and Tokens.
-- ✅ **Use Scripts/Assertions** for all validations.
-
----
-
-## 📦 What to Submit
-
-1.  **Push your Bruno collection folder** to your GitHub repository.
-2.  **Update your README.md** (the one in your fork) with:
-    - A summary of the bugs you discovered.
-    - How your tests detect these bugs.
-4.  **Send the GitHub link** to your instructor via Discord.
-
----
-*Good luck. Auntie Som is counting on you!* 🍜🔥
+1. **การดักจับเคส Out of Stock:**
+   * ใน Bruno ผมจำลองสเตปยิงสั่งซื้อจนของหมดสต็อกไปแล้ว 1 รอบ จากนั้นยิง `POST /orders` สั่งของชิ้นเดิมซ้ำอีกครั้ง
+   * ในแท็บ Tests ผมเขียนสคริปต์ดักไว้ว่า `expect(res.getStatus()).to.not.equal(200);` (คือคาดหวังว่าสถานะต้องไม่ใช่ 200 แน่นอน เพราะของหมดแล้วสั่งไม่ได้)
+   * **ผลลัพธ์:** พอ API ของหลานเล็กยังดื้อตอบ `200 OK` กลับมา ตัว Test เลยขึ้นสถานะ **Failed** ทันที เป็นหลักฐานยืนยันว่าไม่มีการ Handle เรื่องสต็อกสินค้า
+   
+2. **การดักจับเคส Invalid Item:**
+   * ผมยิง `POST /orders` โดยตั้งค่า Request Body ให้ `itemId` เป็นไอดีที่ไม่มีอยู่จริง
+   * ในแท็บ Assert (หรือในสคริปต์) ผมตั้งค่าให้เช็คว่า HTTP Status Code ต้องเท่ากับ `404` 
+   * **ผลลัพธ์:** เมื่อ API คืนค่า Body เป็น Error แต่ Status Code หลุดมาเป็น `200` ตัว Test ก็เลยเช็คค่าไม่ตรงกัน (`Expected 404 but got 200`) และจับความผิดปกตินี้จนขึ้น **Failed** ได้สำเร็จ

@@ -1,0 +1,35 @@
+info:
+  name: "Edge Case: Order Out of Stock"
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/orders"
+  headers:
+    - name: ""
+      value: ""
+  body:
+    type: json
+    data: |-
+      {
+        "itemId": 1,
+        "quantity": 999
+      }
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Must NOT return 200 OK for out of stock item", function() {
+          expect(res.getStatus()).to.not.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
